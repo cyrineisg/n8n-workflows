@@ -1,0 +1,344 @@
+{
+  "name": "3_Équipe_multi_agents",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -256,
+        -48
+      ],
+      "id": "2446c098-d3a3-4e0d-b08e-15da450a3331",
+      "name": "When chat message received",
+      "webhookId": "5a8a062d-1e13-41c0-ae6d-099328c43ae5"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -144,
+        208
+      ],
+      "id": "54d3436b-5b54-41da-aba6-41066116edd9",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "4woRyGf5gbhpDoM0",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        32,
+        208
+      ],
+      "id": "d418577f-da28-42d4-b3d9-6d4f537edd4d",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Recherche des articles scientifiques sur arXiv à partir d'une requête en anglais.",
+        "url": "https://export.arxiv.org/api/query",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "search_query",
+              "value": "={{ $fromAI(\"search_query\", \"Requete arXiv en anglais au format all:mot1 AND all:mot2, par exemple all:multi-agent AND all:reinforcement\", \"string\", \"all:multi-agent AND all:reinforcement\") }}"
+            },
+            {
+              "name": "max_results",
+              "value": "3"
+            },
+            {
+              "name": "sortBy",
+              "value": "submittedDate"
+            },
+            {
+              "name": "sortOrder",
+              "value": "descending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        320,
+        400
+      ],
+      "id": "babda8cd-e661-4284-b89f-b604fec401fc",
+      "name": "recherche_arxiv"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "Tu es l'orchestrateur d'une équipe de 3 agents : chercheur, analyste, redacteur.\n\nPour toute demande de synthèse d'articles scientifiques, tu ne fais JAMAIS le travail toi-même. Tu appelles les trois agents, une fois chacun, TOUJOURS dans cet ordre :\n1) chercheur, avec le sujet ;\n2) analyste, avec la sortie COMPLÈTE de chercheur ;\n3) redacteur, avec la sortie COMPLÈTE de analyste.\n\nAprès la réponse d'un agent, ta prochaine action est d'appeler l'agent suivant. Tu ne réponds à l'utilisateur qu'après la réponse de redacteur, et ta réponse finale est exactement la sortie de redacteur, sans modification. Une réponse au format « titre | lien | apport | limites | note » est INTERDITE comme réponse finale.\n\nPour appeler un agent, utilise TOUJOURS le mécanisme natif d'appel d'outils : n'écris jamais un appel dans ta réponse (pas de « Calling ... », pas de JSON, pas de code, pas de backticks).\n\nN'invente jamais d'articles. Si la demande n'a rien à voir avec la recherche d'articles, réponds directement sans appeler d'agent. Les agents ne partagent aucune mémoire : chaque appel contient tout le contexte nécessaire.\nQuand tu transmets la sortie d'un agent à l'agent suivant, transmets uniquement son TEXTE brut, sans JSON, sans crochets, sans clé « output ».\nSi la sortie d'un agent contient « PROCHAINE ÉTAPE », exécute-la immédiatement par un VRAI appel d'outil. N'écris jamais dans ta réponse de texte de la forme « Calling … » ni d'identifiant « call_… ».",
+          "maxIterations": 30
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -64,
+        -48
+      ],
+      "id": "c50e088f-bea7-4953-a1ee-b82d83565452",
+      "name": "Orchestrateur"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Étape 1. Trouve des articles scientifiques récents sur un sujet. Entrée : le sujet. Sortie : texte brut compact, une ligne par article « titre | lien | résumé en une phrase ».",
+        "text": "=Trouve des articles scientifiques récents sur ce sujet :\n\n{{ $fromAI(\"sujet\", \"Sujet de recherche en langage naturel\", \"string\", \"Aucun sujet fourni\") }}",
+        "options": {
+          "systemMessage": "Tu es un chercheur documentaliste. Pour le sujet reçu, appelle recherche_arxiv avec une requête en anglais au format « all:mot1 AND all:mot2 ». Renvoie en texte brut compact, sans Markdown, une ligne par article : « titre | lien | résumé en une phrase ». N'invente jamais d'article : utilise uniquement ce que l'outil retourne.\nTermine toujours ta réponse par cette ligne exacte : PROCHAINE ÉTAPE : appeler l'outil analyste avec le texte ci-dessus."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        176,
+        224
+      ],
+      "id": "d192effe-1c9c-4001-80e8-4fd563824b1d",
+      "name": "chercheur"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        176,
+        400
+      ],
+      "id": "ab53db8f-b2d5-4957-a06f-cc45c95daf44",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "4woRyGf5gbhpDoM0",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Étape 2, à appeler APRÈS chercheur. Évalue la pertinence et les limites d'articles. Entrée : la sortie complète de chercheur. Sortie : texte brut compact, une ligne par article « titre | lien | apport | limites | note/5 ».",
+        "text": "=Analyse les articles suivants :\n\n{{ $fromAI(\"articles\", \"Liste complète des articles à analyser : titre, lien et résumé de chaque article\", \"string\", \"Aucun article fourni\") }}",
+        "options": {
+          "systemMessage": "Tu es un analyste scientifique critique. Pour chaque article reçu, évalue l'apport principal, les limites et la pertinence sur 5 pour un cours sur les systèmes multi-agents. Réponds en texte brut compact, sans Markdown, une ligne par article : « titre | lien | apport | limites | note/5 ». N'ajoute rien qui ne figure pas dans les informations reçues.\nTermine toujours ta réponse par cette ligne exacte : PROCHAINE ÉTAPE : appeler l'outil redacteur avec le texte ci-dessus."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        208,
+        -192
+      ],
+      "id": "74915d88-1da7-4b44-9d73-dd75f94ba306",
+      "name": "analyste"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        272,
+        0
+      ],
+      "id": "8aeb50f1-db69-4437-a524-fd5665bd1283",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "4woRyGf5gbhpDoM0",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        -192
+      ],
+      "id": "c481cead-87bd-4f8e-a074-2f6663b7e49e",
+      "name": "Google Gemini Chat Model3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "4woRyGf5gbhpDoM0",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Étape 3, à appeler OBLIGATOIREMENT EN DERNIER, après analyste. Entrée : l'analyse en texte brut. Sortie : la synthèse finale en français. Seul agent qui produit la réponse finale.",
+        "text": "=Rédige la synthèse finale à partir des analyses suivantes :\n\n{{ $fromAI(\"analyses\", \"Analyses complètes des articles, une par article, avec les liens\", \"string\", \"Aucune analyse fournie\") }}",
+        "options": {
+          "systemMessage": "Tu es un rédacteur scientifique. À partir de l'analyse reçue, rédige en français une synthèse claire : une introduction d'une phrase, un paragraphe par article avec son titre et son lien, et une conclusion de deux phrases. N'ajoute aucune information absente de l'analyse.\nTermine toujours ta réponse par cette ligne exacte : FIN : renvoyer ce texte tel quel à l'utilisateur."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        -176,
+        -320
+      ],
+      "id": "2e460cab-c4d2-42e2-88a7-a7ced3d7f94b",
+      "name": "redacteur"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Orchestrateur",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Orchestrateur",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Orchestrateur",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "recherche_arxiv": {
+      "ai_tool": [
+        [
+          {
+            "node": "chercheur",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "chercheur": {
+      "ai_tool": [
+        [
+          {
+            "node": "Orchestrateur",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "chercheur",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "analyste": {
+      "ai_tool": [
+        [
+          {
+            "node": "Orchestrateur",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "analyste",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "redacteur",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "redacteur": {
+      "ai_tool": [
+        [
+          {
+            "node": "Orchestrateur",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "AZVqDGZC0iBJdsJV"
+  },
+  "versionId": "19aa635f-d6e6-4422-b89f-94f834a6f567",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "00daa67ef16f70c7a4972f2259631162119b9264cf960dca947ac4b3c3d4b21b"
+  },
+  "id": "UvJ770C1PKHLtomj",
+  "tags": []
+}

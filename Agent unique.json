@@ -1,0 +1,160 @@
+{
+  "name": "Agent unique",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "Tu es un assistant de recherche. Si on te demande des articles scientifiques, utilise l'outil recherche_arxiv avec une requête en anglais au format « all:mot1 AND all:mot2 », puis présente les résultats en français (titre, résumé en une phrase, lien). Pour toute autre question, réponds directement sans utiliser l'outil."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -64,
+        -48
+      ],
+      "id": "77fe98a1-e4b6-4f48-80ae-443e3f182597",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -256,
+        -48
+      ],
+      "id": "276fbebf-8066-4b51-8d9c-ce5b5f474d4d",
+      "name": "When chat message received",
+      "webhookId": "6465ad06-a276-4e03-b56e-7bc770118a4c"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -112,
+        192
+      ],
+      "id": "30d231c2-1c76-40f2-badf-e6a781a16fcd",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "4woRyGf5gbhpDoM0",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        32,
+        208
+      ],
+      "id": "a9247ff6-6ad8-4c79-b8ff-fbed80ff59bb",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Recherche des articles scientifiques sur arXiv à partir d'une requête en anglais.",
+        "url": "https://export.arxiv.org/api/query",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "search_query",
+              "value": "={{ $fromAI('search_query', 'requête arXiv en anglais, au format all:mot1 AND all:mot2', 'string') }}"
+            },
+            {
+              "name": "max_results",
+              "value": "3"
+            },
+            {
+              "name": "sortBy",
+              "value": "submittedDate"
+            },
+            {
+              "name": "sortOrder",
+              "value": "descending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        208,
+        192
+      ],
+      "id": "84fbb739-80ad-4606-b65d-5ed768b1c72f",
+      "name": "recherche_arxiv"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "recherche_arxiv": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "2ec0fe04-754f-404b-8352-51f4fd82438f",
+  "meta": {
+    "instanceId": "00daa67ef16f70c7a4972f2259631162119b9264cf960dca947ac4b3c3d4b21b"
+  },
+  "id": "1DiE86Z2SpSXpq7Q",
+  "tags": []
+}
